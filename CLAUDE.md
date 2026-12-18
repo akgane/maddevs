@@ -7,7 +7,7 @@
 - `npm run dev`: запуск dev-сервера
 - `npm run build`: сборка
 - `npm run lint`: линтер
-- `npm run typecheck`: проверка типов (`tsc --noEmit`)
+- `npm run typecheck`: проверка типов (`tsc -b`)
 - `npm test`: тесты (Vitest)
 
 ## Для Claude
