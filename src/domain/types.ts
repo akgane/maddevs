@@ -31,3 +31,14 @@ export type BookingIssue = {
 
 export type ValidationResult =
   { ok: true } | { ok: false; issues: BookingIssue[]; conflictWith?: Booking }
+
+export type BookingStatus = 'past' | 'ongoing' | 'upcoming'
+
+export type SlotStatus = 'free' | 'busy' | 'past'
+
+/** Слот сетки. Время в минутах от полуночи. */
+export type Slot = {
+  start: number
+  end: number
+  status: SlotStatus
+}
