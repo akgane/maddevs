@@ -76,7 +76,7 @@
 
 ### 3. API-клиент и ошибки (~15 мин)
 
-- Делаем: `api/` с `baseUrl`, обёртка над `fetch`, функции `list`, `create`, `update`, `remove`, классы `ConflictError`, `ValidationError`, `NotFoundError`, `NetworkError`.
+- Делаем: `api/` с `baseUrl`, обёртка над `fetch`, функции `list`, `create`, `update`, `remove`, классы `ConflictError`, `ValidationError`, `NotFoundError`, `NetworkError`, `ServerError`
 - Приёмка: клиент ничего не знает про React и MSW. Статус и тело ответа превращаются в типизированную ошибку, проверяется unit-тестом на подставленном `fetch`.
 - Коммит: `feat(api): client and typed errors`
 
