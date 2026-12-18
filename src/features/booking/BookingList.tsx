@@ -1,5 +1,5 @@
 import { NetworkError } from '../../api/errors'
-import { getBookingStatus } from '../../domain/status'
+import { canDelete, canEdit, getBookingStatus } from '../../domain/status'
 import type { Booking, BookingStatus, Now } from '../../domain/types'
 import styles from './BookingPage.module.css'
 import { useBookings } from './useBookings'
@@ -7,6 +7,8 @@ import { useBookings } from './useBookings'
 type Props = {
   date: string
   now: Now
+  onEdit: (booking: Booking) => void
+  onDelete: (booking: Booking) => void
 }
 
 const STATUS_LABELS: Record<BookingStatus, string | null> = {
@@ -15,7 +17,7 @@ const STATUS_LABELS: Record<BookingStatus, string | null> = {
   upcoming: null,
 }
 
-export function BookingList({ date, now }: Props) {
+export function BookingList({ date, now, onEdit, onDelete }: Props) {
   const { data, error, isPending, isError, refetch } = useBookings(date)
 
   if (isPending) {
@@ -48,15 +50,27 @@ export function BookingList({ date, now }: Props) {
   return (
     <ul className={styles.list} aria-label="Брони на выбранную дату">
       {data.map((booking) => (
-        <BookingItem key={booking.id} booking={booking} now={now} />
+        <BookingItem
+          key={booking.id}
+          booking={booking}
+          now={now}
+          onEdit={onEdit}
+          onDelete={onDelete}
+        />
       ))}
     </ul>
   )
 }
 
-function BookingItem({ booking, now }: { booking: Booking; now: Now }) {
+type ItemProps = Omit<Props, 'date'> & { booking: Booking }
+
+function BookingItem({ booking, now, onEdit, onDelete }: ItemProps) {
   const status = getBookingStatus(booking, now)
   const label = STATUS_LABELS[status]
+  // Будущую можно менять и удалять, идущую только удалять, прошедшую никак (правила в domain).
+  const editable = canEdit(booking, now)
+  const deletable = canDelete(booking, now)
+  const range = `${booking.start}–${booking.end}`
 
   return (
     <li className={`${styles.item} ${status === 'past' ? styles.itemPast : ''}`}>
@@ -65,6 +79,28 @@ function BookingItem({ booking, now }: { booking: Booking; now: Now }) {
       </span>
       <span className={styles.title}>{booking.title ?? 'Без названия'}</span>
       {label && <span className={`${styles.badge} ${styles[status]}`}>{label}</span>}
+      {(editable || deletable) && (
+        <span className={styles.actions}>
+          {editable && (
+            <button
+              type="button"
+              aria-label={`Изменить бронь ${range}`}
+              onClick={() => onEdit(booking)}
+            >
+              Изменить
+            </button>
+          )}
+          {deletable && (
+            <button
+              type="button"
+              aria-label={`Удалить бронь ${range}`}
+              onClick={() => onDelete(booking)}
+            >
+              Удалить
+            </button>
+          )}
+        </span>
+      )}
     </li>
   )
 }

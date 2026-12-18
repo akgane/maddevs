@@ -1,25 +1,31 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { buildSlots, getEndOptions } from '../../domain/slots'
 import { formatTime, parseTime } from '../../domain/time'
 import type { Booking, BookingInput, Now, ValidationContext } from '../../domain/types'
 import { type BookingFormValues, bookingResolver } from './bookingResolver'
-import styles from './CreateBookingDialog.module.css'
-import { useCreateBooking } from './useBookings'
+import { formatDate } from './formatDate'
+import styles from './Dialog.module.css'
+import { useCreateBooking, useUpdateBooking } from './useBookings'
+import { useModalDialog } from './useModalDialog'
 
 type Props = {
   date: string
+  /** Старт для новой брони (из слота). При редактировании берётся из editing. */
   start: number
   now: Now
   bookings: Booking[]
+  /** Бронь, которую редактируем. Без неё форма создаёт новую. */
+  editing?: Booking
   onClose: () => void
 }
 
 const SLOT_SUFFIX = { free: '', busy: ' (занято)', past: ' (прошло)' } as const
 
-export function CreateBookingDialog({ date, start, now, bookings, onClose }: Props) {
-  const dialogRef = useRef<HTMLDialogElement>(null)
+export function BookingFormDialog({ date, start, now, bookings, editing, onClose }: Props) {
+  const dialogRef = useModalDialog()
   const createBooking = useCreateBooking()
+  const updateBooking = useUpdateBooking()
   const {
     register,
     handleSubmit,
@@ -32,25 +38,19 @@ export function CreateBookingDialog({ date, start, now, bookings, onClose }: Pro
   } = useForm<BookingFormValues, ValidationContext, BookingInput>({
     resolver: bookingResolver,
     // Контекст читается при каждой проверке: свежие брони и «сейчас».
-    context: { now, existing: bookings },
+    // editingId: при редактировании бронь не конфликтует сама с собой.
+    context: { now, existing: bookings, editingId: editing?.id },
     mode: 'onChange',
-    defaultValues: {
-      date,
-      start: formatTime(start),
-      // Свободный слот гарантирует, что 30 минут от его начала свободны.
-      end: formatTime(start + 30),
-      title: '',
-    },
+    defaultValues: editing
+      ? { date, start: editing.start, end: editing.end, title: editing.title ?? '' }
+      : {
+          date,
+          start: formatTime(start),
+          // Свободный слот гарантирует, что 30 минут от его начала свободны.
+          end: formatTime(start + 30),
+          title: '',
+        },
   })
-
-  // Модальное открытие и возврат фокуса на элемент, с которого открыли (слот).
-  useEffect(() => {
-    const opener = document.activeElement
-    dialogRef.current?.showModal()
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
-    }
-  }, [])
 
   // Список обновился или прошла минута: перепроверяем, чтобы пересечение и прошлое
   // были видны до отправки.
@@ -58,7 +58,12 @@ export function CreateBookingDialog({ date, start, now, bookings, onClose }: Pro
     void trigger()
   }, [trigger, now, bookings])
 
-  const slots = buildSlots(date, bookings, now)
+  // Своя бронь не делает свои слоты занятыми: внутри своего интервала двигаться можно.
+  const slots = buildSlots(
+    date,
+    bookings.filter((booking) => booking.id !== editing?.id),
+    now,
+  )
   const endOptions = getEndOptions(parseTime(useWatch({ control, name: 'start' })))
 
   function handleStartChange(nextStart: string) {
@@ -71,12 +76,21 @@ export function CreateBookingDialog({ date, start, now, bookings, onClose }: Pro
 
   async function onValid(input: BookingInput) {
     try {
-      await createBooking.mutateAsync(input)
+      if (editing) {
+        // Пустой title схема убирает, а PATCH склеивается с текущей бронью. Чтобы стереть
+        // название, отправляем его явно пустой строкой.
+        await updateBooking.mutateAsync({
+          id: editing.id,
+          patch: { ...input, title: input.title ?? '' },
+        })
+      } else {
+        await createBooking.mutateAsync(input)
+      }
       // Страница размонтирует диалог, cleanup эффекта вернёт фокус.
       onClose()
     } catch (error) {
       // Подробная обработка 409/422/404/сети будет на шаге 9.
-      console.error('Create booking failed', error)
+      console.error('Save booking failed', error)
       setError('root.server', { message: 'Не удалось сохранить бронь. Попробуйте ещё раз.' })
     }
   }
@@ -85,13 +99,13 @@ export function CreateBookingDialog({ date, start, now, bookings, onClose }: Pro
     <dialog
       ref={dialogRef}
       className={styles.dialog}
-      aria-labelledby="create-booking-title"
+      aria-labelledby="booking-form-title"
       onClose={onClose}
       // Пока идёт отправка, Esc не закрывает диалог.
       onCancel={(event) => isSubmitting && event.preventDefault()}
     >
       <form className={styles.form} noValidate onSubmit={handleSubmit(onValid)}>
-        <h2 id="create-booking-title">Новая бронь</h2>
+        <h2 id="booking-form-title">{editing ? 'Изменить бронь' : 'Новая бронь'}</h2>
         <p className={styles.date}>{formatDate(date)}</p>
 
         <div className={styles.row}>
@@ -169,16 +183,10 @@ export function CreateBookingDialog({ date, start, now, bookings, onClose }: Pro
             Отмена
           </button>
           <button type="submit" className={styles.primary} disabled={isSubmitting}>
-            {isSubmitting ? 'Сохранение…' : 'Создать'}
+            {isSubmitting ? 'Сохранение…' : editing ? 'Сохранить' : 'Создать'}
           </button>
         </div>
       </form>
     </dialog>
   )
-}
-
-/** 2026-12-21 -> 21.12.2026, без new Date (см. AGENTS.md). */
-function formatDate(date: string): string {
-  const [year, month, day] = date.split('-')
-  return `${day}.${month}.${year}`
 }

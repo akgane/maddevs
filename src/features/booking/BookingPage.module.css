@@ -105,3 +105,9 @@
   background: #dafbe1;
   color: #116329;
 }
+
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}

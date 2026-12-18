@@ -80,3 +80,9 @@
   background: #1f883d;
   color: #ffffff;
 }
+
+.danger {
+  border-color: #cf222e;
+  background: #cf222e;
+  color: #ffffff;
+}

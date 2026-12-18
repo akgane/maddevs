@@ -1,26 +1,36 @@
 import { useState } from 'react'
 import { buildSlots } from '../../domain/slots'
 import { isPastDate } from '../../domain/status'
+import { parseTime } from '../../domain/time'
+import type { Booking } from '../../domain/types'
+import { BookingFormDialog } from './BookingFormDialog'
 import { BookingList } from './BookingList'
-import { CreateBookingDialog } from './CreateBookingDialog'
 import styles from './BookingPage.module.css'
 import { DatePicker } from './DatePicker'
+import { DeleteBookingDialog } from './DeleteBookingDialog'
 import { SlotGrid } from './SlotGrid'
 import { useBookings } from './useBookings'
 import { useNow } from './useNow'
 
+/** Какой диалог открыт. Одновременно открыт не больше одного. */
+type DialogState =
+  | { kind: 'create'; start: number }
+  | { kind: 'edit'; booking: Booking }
+  | { kind: 'delete'; booking: Booking }
+
 export function BookingPage() {
   const now = useNow()
   const [date, setDate] = useState(now.date)
-  // Выбранный старт слота в минутах: пока он задан, открыта форма создания.
-  const [selectedStart, setSelectedStart] = useState<number | null>(null)
+  const [dialog, setDialog] = useState<DialogState | null>(null)
   // Тот же запрос, что и в BookingList: TanStack Query отдаст его из кеша, без второго GET.
   const { data: bookings } = useBookings(date)
 
   function handleDateChange(nextDate: string) {
     setDate(nextDate)
-    setSelectedStart(null)
+    setDialog(null)
   }
+
+  const closeDialog = () => setDialog(null)
 
   return (
     <main className={styles.page}>
@@ -36,28 +46,53 @@ export function BookingPage() {
           <h2 id="slots-heading">Время</h2>
           <SlotGrid
             slots={buildSlots(date, bookings, now)}
-            selectedStart={selectedStart}
-            onSelect={setSelectedStart}
+            selectedStart={dialog?.kind === 'create' ? dialog.start : null}
+            onSelect={(start) => setDialog({ kind: 'create', start })}
           />
         </section>
       )}
 
-      {bookings && selectedStart !== null && (
-        <CreateBookingDialog
-          // Новый слот или дата: новая форма с чистыми значениями.
-          key={`${date}-${selectedStart}`}
+      <section aria-labelledby="bookings-heading">
+        <h2 id="bookings-heading">Брони</h2>
+        <BookingList
           date={date}
-          start={selectedStart}
+          now={now}
+          onEdit={(booking) => setDialog({ kind: 'edit', booking })}
+          onDelete={(booking) => setDialog({ kind: 'delete', booking })}
+        />
+      </section>
+
+      {bookings && dialog?.kind === 'create' && (
+        <BookingFormDialog
+          // Новый слот или дата: новая форма с чистыми значениями.
+          key={`create-${date}-${dialog.start}`}
+          date={date}
+          start={dialog.start}
           now={now}
           bookings={bookings}
-          onClose={() => setSelectedStart(null)}
+          onClose={closeDialog}
         />
       )}
 
-      <section aria-labelledby="bookings-heading">
-        <h2 id="bookings-heading">Брони</h2>
-        <BookingList date={date} now={now} />
-      </section>
+      {bookings && dialog?.kind === 'edit' && (
+        <BookingFormDialog
+          key={`edit-${dialog.booking.id}`}
+          date={date}
+          start={parseTime(dialog.booking.start)}
+          now={now}
+          bookings={bookings}
+          editing={dialog.booking}
+          onClose={closeDialog}
+        />
+      )}
+
+      {dialog?.kind === 'delete' && (
+        <DeleteBookingDialog
+          key={`delete-${dialog.booking.id}`}
+          booking={dialog.booking}
+          onClose={closeDialog}
+        />
+      )}
     </main>
   )
 }
