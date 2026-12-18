@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Booking } from '../../domain/types'
 import styles from './Dialog.module.css'
 import { formatDate } from './formatDate'
+import { describeMutationError } from './serverErrors'
 import { useDeleteBooking } from './useBookings'
 import { useModalDialog } from './useModalDialog'
 
@@ -23,9 +24,7 @@ export function DeleteBookingDialog({ booking, onClose }: Props) {
       await deleteBooking.mutateAsync(booking.id)
       onClose()
     } catch (error) {
-      // Подробная обработка 404/422/сети будет на шаге 9.
-      console.error('Delete booking failed', error)
-      setErrorMessage('Не удалось удалить бронь. Попробуйте ещё раз.')
+      setErrorMessage(describeMutationError(error, 'delete').message)
     }
   }
 

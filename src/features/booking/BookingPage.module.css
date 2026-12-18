@@ -56,6 +56,11 @@
   margin: 0 0 8px;
 }
 
+.error + .list,
+.error + .state {
+  margin-top: 8px;
+}
+
 .list {
   margin: 0;
   padding: 0;

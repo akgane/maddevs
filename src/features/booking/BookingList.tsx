@@ -18,47 +18,62 @@ const STATUS_LABELS: Record<BookingStatus, string | null> = {
 }
 
 export function BookingList({ date, now, onEdit, onDelete }: Props) {
-  const { data, error, isPending, isError, refetch } = useBookings(date)
+  const { data, error, isError, refetch } = useBookings(date)
+  const retry = () => void refetch()
 
-  if (isPending) {
-    return (
-      <p role="status" className={styles.state}>
-        Загрузка…
-      </p>
-    )
-  }
-
-  if (isError) {
-    return (
+  if (data === undefined) {
+    return isError ? (
       <div role="alert" className={styles.error}>
         <p>
           {error instanceof NetworkError
             ? 'Нет связи с сервером. Проверьте подключение.'
             : 'Не удалось загрузить брони.'}
         </p>
-        <button type="button" onClick={() => void refetch()}>
+        <button type="button" onClick={retry}>
           Повторить
         </button>
       </div>
+    ) : (
+      <p role="status" className={styles.state}>
+        Загрузка…
+      </p>
     )
   }
 
+  // Перезапрос упал, но прошлые данные есть: показываем их и предупреждаем, что они могли устареть.
+  const staleWarning = isError && (
+    <div role="alert" className={styles.error}>
+      <p>Не удалось обновить список, показаны прежние данные.</p>
+      <button type="button" onClick={retry}>
+        Повторить
+      </button>
+    </div>
+  )
+
   if (data.length === 0) {
-    return <p className={styles.state}>На эту дату броней нет.</p>
+    return (
+      <>
+        {staleWarning}
+        <p className={styles.state}>На эту дату броней нет.</p>
+      </>
+    )
   }
 
   return (
-    <ul className={styles.list} aria-label="Брони на выбранную дату">
-      {data.map((booking) => (
-        <BookingItem
-          key={booking.id}
-          booking={booking}
-          now={now}
-          onEdit={onEdit}
-          onDelete={onDelete}
-        />
-      ))}
-    </ul>
+    <>
+      {staleWarning}
+      <ul className={styles.list} aria-label="Брони на выбранную дату">
+        {data.map((booking) => (
+          <BookingItem
+            key={booking.id}
+            booking={booking}
+            now={now}
+            onEdit={onEdit}
+            onDelete={onDelete}
+          />
+        ))}
+      </ul>
+    </>
   )
 }
 

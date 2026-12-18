@@ -1,10 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { buildSlots, getEndOptions } from '../../domain/slots'
 import { formatTime, parseTime } from '../../domain/time'
 import type { Booking, BookingInput, Now, ValidationContext } from '../../domain/types'
 import { type BookingFormValues, bookingResolver } from './bookingResolver'
 import { formatDate } from './formatDate'
+import { describeMutationError } from './serverErrors'
 import styles from './Dialog.module.css'
 import { useCreateBooking, useUpdateBooking } from './useBookings'
 import { useModalDialog } from './useModalDialog'
@@ -26,6 +27,9 @@ export function BookingFormDialog({ date, start, now, bookings, editing, onClose
   const dialogRef = useModalDialog()
   const createBooking = useCreateBooking()
   const updateBooking = useUpdateBooking()
+  // Сообщение об ошибке сервера живёт вне errors react-hook-form: полный trigger() после
+  // перезапроса списка заменяет errors целиком и стёр бы его.
+  const [serverError, setServerError] = useState<string | null>(null)
   const {
     register,
     handleSubmit,
@@ -75,6 +79,7 @@ export function BookingFormDialog({ date, start, now, bookings, editing, onClose
   }
 
   async function onValid(input: BookingInput) {
+    setServerError(null)
     try {
       if (editing) {
         // Пустой title схема убирает, а PATCH склеивается с текущей бронью. Чтобы стереть
@@ -89,9 +94,15 @@ export function BookingFormDialog({ date, start, now, bookings, editing, onClose
       // Страница размонтирует диалог, cleanup эффекта вернёт фокус.
       onClose()
     } catch (error) {
-      // Подробная обработка 409/422/404/сети будет на шаге 9.
-      console.error('Save booking failed', error)
-      setError('root.server', { message: 'Не удалось сохранить бронь. Попробуйте ещё раз.' })
+      // Форма остаётся открытой со всем, что ввёл пользователь. Список после 404/409/422
+      // перезапрошен хуком, а эффект с trigger() перепроверит форму на свежих данных.
+      const view = describeMutationError(error, 'save')
+      for (const { field, message } of view.fieldErrors) {
+        setError(field, { type: 'server', message })
+      }
+      // Общее сообщение показываем всегда: ошибки полей может стереть повторная проверка
+      // на клиенте (например, гонка «слот стал прошлым», пока клиентское «сейчас» не дотикало).
+      setServerError(view.message)
     }
   }
 
@@ -172,9 +183,9 @@ export function BookingFormDialog({ date, start, now, bookings, editing, onClose
           </p>
         </div>
 
-        {(errors.date || errors.root?.server) && (
+        {(errors.date || serverError) && (
           <p role="alert" className={styles.formError}>
-            {errors.date?.message ?? errors.root?.server?.message}
+            {serverError ?? errors.date?.message}
           </p>
         )}
 
