@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type RefObject, useState } from 'react'
 import type { Booking } from '../../domain/types'
 import styles from './Dialog.module.css'
 import { formatDate } from './formatDate'
@@ -8,12 +8,14 @@ import { useModalDialog } from './useModalDialog'
 
 type Props = {
   booking: Booking
+  fallbackFocus: RefObject<HTMLElement | null>
+  onDone: (message: string) => void
   onClose: () => void
 }
 
 /** Подтверждение удаления. Фокус при открытии на «Отмена»: первая кнопка в диалоге. */
-export function DeleteBookingDialog({ booking, onClose }: Props) {
-  const dialogRef = useModalDialog()
+export function DeleteBookingDialog({ booking, fallbackFocus, onDone, onClose }: Props) {
+  const dialogRef = useModalDialog(fallbackFocus)
   const deleteBooking = useDeleteBooking()
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const isDeleting = deleteBooking.isPending
@@ -22,7 +24,7 @@ export function DeleteBookingDialog({ booking, onClose }: Props) {
     setErrorMessage(null)
     try {
       await deleteBooking.mutateAsync(booking.id)
-      onClose()
+      onDone(`Бронь ${booking.start}–${booking.end} удалена.`)
     } catch (error) {
       setErrorMessage(describeMutationError(error, 'delete').message)
     }

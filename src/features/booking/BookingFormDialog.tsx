@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type RefObject, useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { buildSlots, getEndOptions } from '../../domain/slots'
 import { formatTime, parseTime } from '../../domain/time'
@@ -18,13 +18,26 @@ type Props = {
   bookings: Booking[]
   /** Бронь, которую редактируем. Без неё форма создаёт новую. */
   editing?: Booking
+  /** Куда вернуть фокус, если элемент, с которого открыли форму, стал недоступен. */
+  fallbackFocus: RefObject<HTMLElement | null>
+  /** Успешное сохранение: сообщение для области статуса. Страница закрывает диалог. */
+  onDone: (message: string) => void
   onClose: () => void
 }
 
 const SLOT_SUFFIX = { free: '', busy: ' (занято)', past: ' (прошло)' } as const
 
-export function BookingFormDialog({ date, start, now, bookings, editing, onClose }: Props) {
-  const dialogRef = useModalDialog()
+export function BookingFormDialog({
+  date,
+  start,
+  now,
+  bookings,
+  editing,
+  fallbackFocus,
+  onDone,
+  onClose,
+}: Props) {
+  const dialogRef = useModalDialog(fallbackFocus)
   const createBooking = useCreateBooking()
   const updateBooking = useUpdateBooking()
   // Сообщение об ошибке сервера живёт вне errors react-hook-form: полный trigger() после
@@ -91,8 +104,8 @@ export function BookingFormDialog({ date, start, now, bookings, editing, onClose
       } else {
         await createBooking.mutateAsync(input)
       }
-      // Страница размонтирует диалог, cleanup эффекта вернёт фокус.
-      onClose()
+      const range = `${input.start}–${input.end}`
+      onDone(editing ? `Бронь ${range} сохранена.` : `Бронь ${range} создана.`)
     } catch (error) {
       // Форма остаётся открытой со всем, что ввёл пользователь. Список после 404/409/422
       // перезапрошен хуком, а эффект с trigger() перепроверит форму на свежих данных.

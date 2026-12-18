@@ -116,3 +116,17 @@
   gap: 8px;
   margin-left: auto;
 }
+
+.announcement {
+  margin: 0;
+  color: #116329;
+}
+
+.announcement:empty {
+  display: none;
+}
+
+.page h2:focus {
+  outline: 3px solid #0969da;
+  outline-offset: 2px;
+}

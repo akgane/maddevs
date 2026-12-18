@@ -77,7 +77,8 @@
 
 .primary {
   border-color: #1a7f37;
-  background: #1f883d;
+  /* Белый на #1a7f37 даёт контраст около 5:1 (AA для обычного текста). */
+  background: #1a7f37;
   color: #ffffff;
 }
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { buildSlots } from '../../domain/slots'
 import { isPastDate } from '../../domain/status'
 import { parseTime } from '../../domain/time'
@@ -22,15 +22,24 @@ export function BookingPage() {
   const now = useNow()
   const [date, setDate] = useState(now.date)
   const [dialog, setDialog] = useState<DialogState | null>(null)
+  // Результат последнего действия для aria-live: после закрытия диалога иначе тишина.
+  const [announcement, setAnnouncement] = useState('')
+  // Сюда уходит фокус, если кнопка, открывшая диалог, исчезла или стала недоступна.
+  const bookingsHeadingRef = useRef<HTMLHeadingElement>(null)
   // Тот же запрос, что и в BookingList: TanStack Query отдаст его из кеша, без второго GET.
   const { data: bookings } = useBookings(date)
 
   function handleDateChange(nextDate: string) {
     setDate(nextDate)
     setDialog(null)
+    setAnnouncement('')
   }
 
   const closeDialog = () => setDialog(null)
+  const finishDialog = (message: string) => {
+    setAnnouncement(message)
+    setDialog(null)
+  }
 
   return (
     <main className={styles.page}>
@@ -40,6 +49,11 @@ export function BookingPage() {
       <DatePicker value={date} onChange={handleDateChange} />
 
       {isPastDate(date, now) && <p className={styles.banner}>Прошедшая дата: только просмотр.</p>}
+
+      {/* Область есть всегда, иначе скринридер может не озвучить первое сообщение. */}
+      <p aria-live="polite" className={styles.announcement}>
+        {announcement}
+      </p>
 
       {bookings && (
         <section aria-labelledby="slots-heading">
@@ -53,7 +67,9 @@ export function BookingPage() {
       )}
 
       <section aria-labelledby="bookings-heading">
-        <h2 id="bookings-heading">Брони</h2>
+        <h2 id="bookings-heading" ref={bookingsHeadingRef} tabIndex={-1}>
+          Брони
+        </h2>
         <BookingList
           date={date}
           now={now}
@@ -70,6 +86,8 @@ export function BookingPage() {
           start={dialog.start}
           now={now}
           bookings={bookings}
+          fallbackFocus={bookingsHeadingRef}
+          onDone={finishDialog}
           onClose={closeDialog}
         />
       )}
@@ -82,6 +100,8 @@ export function BookingPage() {
           now={now}
           bookings={bookings}
           editing={dialog.booking}
+          fallbackFocus={bookingsHeadingRef}
+          onDone={finishDialog}
           onClose={closeDialog}
         />
       )}
@@ -90,6 +110,8 @@ export function BookingPage() {
         <DeleteBookingDialog
           key={`delete-${dialog.booking.id}`}
           booking={dialog.booking}
+          fallbackFocus={bookingsHeadingRef}
+          onDone={finishDialog}
           onClose={closeDialog}
         />
       )}
