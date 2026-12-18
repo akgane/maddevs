@@ -113,7 +113,47 @@ describe('BookingPage', () => {
 
     changeDate(YESTERDAY)
     expect(screen.getByText(/только просмотр/)).toBeInTheDocument()
-    const item = await screen.findByRole('listitem')
-    expect(item).toHaveTextContent('Вчерашняяпрошла')
+    const list = await screen.findByRole('list', { name: 'Брони на выбранную дату' })
+    expect(within(list).getByRole('listitem')).toHaveTextContent('Вчерашняяпрошла')
+  })
+})
+
+describe('BookingPage: сетка слотов', () => {
+  it('строится по броням выбранной даты и без второго запроса списка', async () => {
+    let listRequests = 0
+    server.events.on('request:start', ({ request }) => {
+      if (request.method === 'GET') listRequests += 1
+    })
+    seed(retro)
+    renderPage()
+
+    expect(await screen.findByRole('button', { name: '11:00–11:30, занято' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '09:30–10:00, прошло' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '10:00–10:30, свободно' })).toBeEnabled()
+    expect(listRequests).toBe(1)
+    server.events.removeAllListeners()
+  })
+
+  it('выбор свободного слота отмечается, смена даты сбрасывает выбор', async () => {
+    renderPage()
+    const slot = await screen.findByRole('button', { name: '12:00–12:30, свободно' })
+
+    await userEvent.click(slot)
+    expect(slot).toHaveAttribute('aria-pressed', 'true')
+
+    changeDate(TOMORROW)
+    const tomorrowSlot = await screen.findByRole('button', { name: '12:00–12:30, свободно' })
+    expect(tomorrowSlot).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('на прошедшей дате все слоты недоступны', async () => {
+    renderPage()
+    changeDate(YESTERDAY)
+
+    const slots = await screen.findAllByRole('button', { name: /прошло$/ })
+    expect(slots).toHaveLength(18)
+    for (const slot of slots) {
+      expect(slot).toBeDisabled()
+    }
   })
 })
