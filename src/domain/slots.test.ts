@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSlots } from './slots'
+import { buildSlots, getEndOptions } from './slots'
 import { parseTime } from './time'
 import type { Booking, Now, Slot, SlotStatus } from './types'
 
@@ -81,5 +81,17 @@ describe('buildSlots: занятые слоты', () => {
   it('бронь на другую дату не занимает слоты', () => {
     const slots = buildSlots(TODAY, [booking('b1', '10:00', '11:00', TOMORROW)], EARLY_MORNING)
     expect(slots.every((slot) => slot.status === 'free')).toBe(true)
+  })
+})
+
+describe('getEndOptions', () => {
+  it.each([
+    ['09:00', ['09:30', '10:00', '10:30', '11:00']],
+    ['10:00', ['10:30', '11:00', '11:30', '12:00']],
+    ['16:30', ['17:00', '17:30', '18:00']],
+    ['17:00', ['17:30', '18:00']],
+    ['17:30', ['18:00']],
+  ])('старт %s -> %j', (start, ends) => {
+    expect(getEndOptions(parseTime(start))).toEqual(ends.map(parseTime))
   })
 })

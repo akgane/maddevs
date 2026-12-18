@@ -1,4 +1,4 @@
-import { WORKDAY_END, WORKDAY_START } from './rules'
+import { MAX_DURATION, MIN_DURATION, WORKDAY_END, WORKDAY_START } from './rules'
 import { parseTime, rangesOverlap } from './time'
 import type { Booking, Now, Slot, SlotStatus } from './types'
 
@@ -31,4 +31,17 @@ function slotStatus(
     return 'busy'
   }
   return 'free'
+}
+
+/** Варианты конца для старта: от +30 минут до +2 часов с шагом слота, не позже 18:00. */
+export function getEndOptions(start: number): number[] {
+  const options: number[] = []
+  for (
+    let end = start + MIN_DURATION;
+    end <= start + MAX_DURATION && end <= WORKDAY_END;
+    end += SLOT_DURATION
+  ) {
+    options.push(end)
+  }
+  return options
 }

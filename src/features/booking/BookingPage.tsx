@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { buildSlots } from '../../domain/slots'
 import { isPastDate } from '../../domain/status'
 import { BookingList } from './BookingList'
+import { CreateBookingDialog } from './CreateBookingDialog'
 import styles from './BookingPage.module.css'
 import { DatePicker } from './DatePicker'
 import { SlotGrid } from './SlotGrid'
@@ -11,7 +12,7 @@ import { useNow } from './useNow'
 export function BookingPage() {
   const now = useNow()
   const [date, setDate] = useState(now.date)
-  // Выбранный старт слота в минутах. На шаге 7 по нему откроется форма.
+  // Выбранный старт слота в минутах: пока он задан, открыта форма создания.
   const [selectedStart, setSelectedStart] = useState<number | null>(null)
   // Тот же запрос, что и в BookingList: TanStack Query отдаст его из кеша, без второго GET.
   const { data: bookings } = useBookings(date)
@@ -39,6 +40,18 @@ export function BookingPage() {
             onSelect={setSelectedStart}
           />
         </section>
+      )}
+
+      {bookings && selectedStart !== null && (
+        <CreateBookingDialog
+          // Новый слот или дата: новая форма с чистыми значениями.
+          key={`${date}-${selectedStart}`}
+          date={date}
+          start={selectedStart}
+          now={now}
+          bookings={bookings}
+          onClose={() => setSelectedStart(null)}
+        />
       )}
 
       <section aria-labelledby="bookings-heading">
