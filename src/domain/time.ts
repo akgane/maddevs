@@ -1,5 +1,5 @@
 // Строгий формат HH:mm, 00:00–23:59.
-const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/
+export const TIME_PATTERN = /^([01]\d|2[0-3]):([0-5]\d)$/
 
 /** "09:30" -> 570. Формат должен быть проверен заранее (zod), иначе бросает Error. */
 export function parseTime(value: string): number {
