@@ -25,3 +25,17 @@ main {
   margin: 0 auto;
   padding: 16px;
 }
+
+button {
+  font: inherit;
+  padding: 6px 14px;
+  border: 1px solid #8c959f;
+  border-radius: 6px;
+  background: #f6f8fa;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canDelete, canEdit, getBookingStatus } from './status'
+import { canDelete, canEdit, getBookingStatus, isPastDate } from './status'
 import type { Booking, BookingStatus, Now } from './types'
 
 const TODAY = '2026-12-21'
@@ -28,5 +28,15 @@ describe('getBookingStatus, canEdit, canDelete', () => {
     expect(getBookingStatus(b, now)).toBe(status)
     expect(canEdit(b, now)).toBe(editable)
     expect(canDelete(b, now)).toBe(deletable)
+  })
+})
+
+describe('isPastDate', () => {
+  it.each([
+    [YESTERDAY, true],
+    [TODAY, false],
+    [TOMORROW, false],
+  ])('%s -> %s', (date, expected) => {
+    expect(isPastDate(date, now)).toBe(expected)
   })
 })

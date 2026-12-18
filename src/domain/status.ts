@@ -21,3 +21,9 @@ export function canEdit(booking: Booking, now: Now): boolean {
 export function canDelete(booking: Booking, now: Now): boolean {
   return getBookingStatus(booking, now) !== 'past'
 }
+
+/** Дата целиком в прошлом: создание закрыто, всё только для чтения. */
+export function isPastDate(date: string, now: Now): boolean {
+  // Даты YYYY-MM-DD сравниваются как строки.
+  return date < now.date
+}

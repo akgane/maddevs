@@ -1,8 +1,12 @@
+import { QueryClientProvider } from '@tanstack/react-query'
+import { BookingPage } from './features/booking/BookingPage'
+import { queryClient } from './queryClient'
+
 function App() {
   return (
-    <main>
-      <h1>Бронирование переговорной</h1>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <BookingPage />
+    </QueryClientProvider>
   )
 }
 
